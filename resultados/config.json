@@ -1,0 +1,83 @@
+{
+  "n_fase1": 365,
+  "horizonte_arl0": 4000,
+  "horizonte_arl1": 1000,
+  "n_rep": 5000,
+  "phis": [
+    0.0,
+    0.25,
+    0.5,
+    0.75
+  ],
+  "tendencias": [
+    0.0,
+    0.0005
+  ],
+  "lam": 0.2,
+  "k": 0.5,
+  "arl0_alvo": 370.0,
+  "limiar_regra": 0.2,
+  "falhas": [
+    [
+      "degrau",
+      0.5
+    ],
+    [
+      "degrau",
+      1.0
+    ],
+    [
+      "degrau",
+      2.0
+    ],
+    [
+      "degrau",
+      3.0
+    ],
+    [
+      "deriva",
+      0.02
+    ],
+    [
+      "deriva",
+      0.05
+    ],
+    [
+      "deriva",
+      0.1
+    ],
+    [
+      "variancia",
+      1.5
+    ],
+    [
+      "variancia",
+      2.0
+    ],
+    [
+      "variancia",
+      3.0
+    ],
+    [
+      "congelamento",
+      0.0
+    ]
+  ],
+  "params_base": {
+    "nivel": 13.815510557964274,
+    "tendencia": 0.0005,
+    "efeito_dia_semana": [
+      0.0,
+      0.02,
+      0.03,
+      0.02,
+      0.05,
+      -0.35,
+      -0.45
+    ],
+    "efeito_fim_de_mes": 0.15,
+    "phi": 0.5,
+    "sigma_x": 0.08
+  },
+  "semente": 20261206
+}
