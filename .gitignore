@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+artigo/build/
+artigo/*.pdf
+_upload_github/
+
+# documentos de entrega (locais, não publicados)
+checklist-instituicao.md
+pre-projeto.md
+ENTREGA.md
+escrita/
+artigo/declaracao_texto_sugerido.md
