@@ -2,9 +2,8 @@
 
 Código, resultados e texto do artigo **"Gráficos de controle para métricas de qualidade de pipelines de dados: um estudo de simulação com tendência, sazonalidade e autocorrelação"**.
 
-O estudo compara, por simulação de Monte Carlo, gráficos de Shewhart, EWMA e CUSUM aplicados a uma métrica diária de pipeline de dados (log do volume de linhas carregadas). Os gráficos são aplicados de três formas:
+O estudo compara, por simulação de Monte Carlo, gráficos de Shewhart e CUSUM aplicados a uma métrica diária de pipeline de dados (log do volume de linhas carregadas). Os gráficos são aplicados de duas formas:
 - à série original;
-- à série dessazonalizada;
 - aos resíduos de previsão de uma regressão com erro AR(1).
 
 Uma regra de variação semanal de ±20% entra como referência. **Todos os dados são simulados.**
@@ -40,6 +39,7 @@ A semente é fixa (20261206): a execução reproduz exatamente os CSVs de `resul
 | | Descrição |
 |---|---|
 | A | ARL₀ com limites de livro-texto em cenários com e sem tendência e φ ∈ {0; 0,25; 0,5; 0,75} |
-| B | limites calibrados para ARL₀ = 370 e desempenho sob degrau, deriva, aumento de variância e congelamento |
-| C | estado estacionário (falha após 60 dias sob controle) |
-| D | congelamento iniciado em cada dia da semana |
+| Checagem do A | ARL₀ dos resíduos nos cenários sem tendência, com e sem o termo de tendência no modelo (mesmas réplicas) |
+| B | limites ajustados para ARL₀ = 370 e desempenho sob degrau, deriva, aumento de variância e congelamento |
+
+Nos dois experimentos a data inicial de cada réplica é sorteada ao longo de um ano, para que o dia da semana e a posição no mês em que a Fase II (e a falha) começa variem entre réplicas.

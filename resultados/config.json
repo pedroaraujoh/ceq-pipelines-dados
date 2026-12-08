@@ -13,7 +13,6 @@
     0.0,
     0.0005
   ],
-  "lam": 0.2,
   "k": 0.5,
   "arl0_alvo": 370.0,
   "limiar_regra": 0.2,
@@ -79,5 +78,7 @@
     "phi": 0.5,
     "sigma_x": 0.08
   },
-  "semente": 20261206
+  "semente": 20261206,
+  "sortear_inicio": true,
+  "dias_sorteio": 365
 }

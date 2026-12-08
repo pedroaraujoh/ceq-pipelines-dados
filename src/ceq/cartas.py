@@ -8,21 +8,12 @@ limite h é o primeiro t em que o máximo acumulado de S passa de h.
 from __future__ import annotations
 
 import numpy as np
-from scipy.signal import lfilter
 
-CARTAS = ("shewhart", "ewma", "cusum")
+CARTAS = ("shewhart", "cusum")
 
 
 def estatistica_shewhart(z: np.ndarray) -> np.ndarray:
     return np.abs(z)
-
-
-def estatistica_ewma(z: np.ndarray, lam: float = 0.2) -> np.ndarray:
-    """|w_t| / σ_w(t), com w_0 = 0 e variância exata (não assintótica)."""
-    w = lfilter([lam], [1.0, -(1.0 - lam)], z, axis=1)
-    t = np.arange(1, z.shape[1] + 1)
-    sd = np.sqrt(lam / (2.0 - lam) * (1.0 - (1.0 - lam) ** (2 * t)))
-    return np.abs(w) / sd
 
 
 def estatistica_cusum(z: np.ndarray, k: float = 0.5) -> np.ndarray:
@@ -64,7 +55,9 @@ def arl(s_max: np.ndarray, limiar: float) -> float:
     return float(rl.mean())
 
 
-def calibrar_limiar(s_max: np.ndarray, alvo: float = 370.0, tol: float = 1e-4, max_iter: int = 200) -> float:
+def calibrar_limiar(
+    s_max: np.ndarray, alvo: float = 370.0, tol: float = 1e-4, max_iter: int = 200
+) -> float:
     """Limiar h tal que ARL(h) ≈ alvo, por bissecção (ARL é não decrescente em h)."""
     lo, hi = 0.0, float(s_max.max())
     if arl(s_max, hi) < alvo:

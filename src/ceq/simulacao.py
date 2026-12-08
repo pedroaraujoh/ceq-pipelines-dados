@@ -62,7 +62,9 @@ def componente_deterministico(params: ParametrosMetrica, cal: pd.DataFrame) -> n
     )
 
 
-def ruido_ar1(phi: float, sigma_x: float, n_rep: int, n_dias: int, rng: np.random.Generator) -> np.ndarray:
+def ruido_ar1(
+    phi: float, sigma_x: float, n_rep: int, n_dias: int, rng: np.random.Generator
+) -> np.ndarray:
     """Matriz (n_rep, n_dias) de trajetórias AR(1) estacionárias."""
     sigma_a = sigma_x * np.sqrt(1.0 - phi**2)
     choques = rng.standard_normal((n_rep, n_dias)) * sigma_a
@@ -73,14 +75,34 @@ def ruido_ar1(phi: float, sigma_x: float, n_rep: int, n_dias: int, rng: np.rando
 
 @dataclass
 class SeriesSimuladas:
-    calendario: pd.DataFrame
-    media: np.ndarray  # (n_dias,)
+    calendario: pd.DataFrame  # calendário sem deslocamento (data inicial comum)
+    media: np.ndarray  # (n_dias,) ou (n_rep, n_dias) se houver deslocamentos
     ruido: np.ndarray  # (n_rep, n_dias)
     params: ParametrosMetrica
+    deslocamentos: np.ndarray | None = None  # dias somados à data inicial, por réplica
+    calendario_longo: pd.DataFrame | None = None
 
     @property
     def y(self) -> np.ndarray:
         return self.media + self.ruido
+
+    def calendario_deslocado(self, d: int) -> pd.DataFrame:
+        """Calendário de uma réplica cuja série começa `d` dias depois da data inicial."""
+        if self.calendario_longo is None:
+            return self.calendario
+        n = self.ruido.shape[1]
+        cal = self.calendario_longo.iloc[d : d + n].reset_index(drop=True).copy()
+        cal["t"] = np.arange(n)
+        return cal
+
+    def grupos_calendario(self) -> list[tuple[np.ndarray, pd.DataFrame]]:
+        """Réplicas agrupadas por calendário: [(índices, calendário), ...]."""
+        if self.deslocamentos is None:
+            return [(np.arange(self.ruido.shape[0]), self.calendario)]
+        return [
+            (np.flatnonzero(self.deslocamentos == d), self.calendario_deslocado(int(d)))
+            for d in np.unique(self.deslocamentos)
+        ]
 
 
 def simular(
@@ -89,8 +111,17 @@ def simular(
     n_rep: int,
     rng: np.random.Generator,
     inicio: str = "2024-01-01",
+    deslocamentos: np.ndarray | None = None,
 ) -> SeriesSimuladas:
+    """Simula `n_rep` trajetórias de `n_dias` dias. Com `deslocamentos` (um por
+    réplica), a réplica r começa `deslocamentos[r]` dias depois de `inicio`."""
     cal = calendario(n_dias, inicio)
-    media = componente_deterministico(params, cal)
     ruido = ruido_ar1(params.phi, params.sigma_x, n_rep, n_dias, rng)
-    return SeriesSimuladas(cal, media, ruido, params)
+    if deslocamentos is None:
+        return SeriesSimuladas(cal, componente_deterministico(params, cal), ruido, params)
+    deslocamentos = np.asarray(deslocamentos, dtype=int)
+    longo = calendario(n_dias + int(deslocamentos.max()), inicio)
+    sim = SeriesSimuladas(cal, np.empty((n_rep, n_dias)), ruido, params, deslocamentos, longo)
+    for idx, cal_d in sim.grupos_calendario():
+        sim.media[idx] = componente_deterministico(params, cal_d)
+    return sim

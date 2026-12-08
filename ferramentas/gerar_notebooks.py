@@ -58,7 +58,7 @@ sim = simular(params, n1 + n2, 1, np.random.default_rng(7))
 datas = sim.calendario["data"]
 
 fig, eixos = plt.subplots(2, 1, figsize=(8, 5))
-fg.fig_serie(datas, sim.y[0], n1, "Série simulada: log do volume diário (φ = 0,5, com tendência)", ax=eixos[0])
+fg.fig_serie(datas, sim.y[0], n1, "Série simulada: ln do volume diário ($\\\\varphi$ = 0,5, com tendência)", ax=eixos[0])
 janela = slice(0, 56)
 eixos[1].plot(datas[janela], np.exp(sim.y[0, janela]) / 1e6, color=fg.SERIE, marker="o", ms=3)
 eixos[1].set_title("Primeiras 8 semanas, em milhões de linhas: queda de volume no fim de semana", loc="left")
@@ -99,11 +99,11 @@ A FAC da série observada tem picos nos lags 7, 14, 21 e 28 (sazonalidade semana
 
 ## Falhas injetadas
 
-Todas começam no primeiro dia da Fase II. As magnitudes são medidas em unidades de $\\sigma_x$ (com $\\sigma_x = 0{,}08$, 1σ ≈ 8% do volume).
+Todas começam no primeiro dia da Fase II. As magnitudes são medidas em unidades de $\\sigma_x$ (com $\\sigma_x = 0{,}08$, 1σₓ ≈ 8% do volume).
 """),
     ("code", """
-falhas = [("degrau", 2.0, "Degrau de −2σ (carga parcial, ~15% a menos)"),
-          ("deriva", 0.05, "Deriva de −0,05σ/dia (perda gradual)"),
+falhas = [("degrau", 2.0, "Degrau de −2σₓ (carga parcial, ~15% a menos)"),
+          ("deriva", 0.05, "Deriva de −0,05σₓ/dia (perda gradual)"),
           ("variancia", 2.0, "Variância ×2 (instabilidade na origem)"),
           ("congelamento", 0.0, "Congelamento (mesmo snapshot reentregue)")]
 sim2 = simular(params, n1 + 120, 1, np.random.default_rng(11))
@@ -117,6 +117,8 @@ for ax, (tipo, mag, titulo) in zip(eixos.flat, falhas):
     ax.set_title(titulo, loc="left", fontsize=9)
     ax.tick_params(axis="x", labelrotation=30, labelsize=7)
 eixos[0, 0].legend(fontsize=8)
+for ax in eixos[:, 0]:
+    ax.set_ylabel("ln(volume)")
 fig.tight_layout()
 fg.salvar(fig, FIG / "01_falhas.png")
 """),
@@ -141,13 +143,13 @@ nb02 = nb([
     ("md", """
 # 02 · Gráficos de controle: exemplo em uma série
 
-Uma única série (φ = 0,5, sem tendência) com um degrau de −2σ a partir do dia 90 da Fase II. Compara a carta de Shewhart aplicada diretamente com as cartas aplicadas ao resíduo do modelo. Os limites são os de livro-texto (ARL₀ = 370 sob dados i.i.d.).
+Uma única série (φ = 0,5, sem tendência) com um degrau de −2σₓ a partir do dia 90 da Fase II. Compara os gráficos de Shewhart e CUSUM aplicados à série direta e ao resíduo do modelo. Os limites são os de livro-texto (ARL₀ = 370 sob dados i.i.d.).
 """),
     ("code", SETUP + """
 from ceq.simulacao import ParametrosMetrica, simular
 from ceq.falhas import injetar_falha
 from ceq.abordagens import padronizar
-from ceq.cartas import estatistica_shewhart, estatistica_ewma, estatistica_cusum
+from ceq.cartas import estatistica_shewhart, estatistica_cusum
 from ceq.experimento import ConfigExperimento, limiares_livro
 
 cfg = ConfigExperimento()
@@ -161,17 +163,15 @@ sim = simular(params, n1 + n2, 1, np.random.default_rng(2026))
 y = injetar_falha(sim.media, sim.ruido.copy(), n1 + inicio, "degrau", 2.0, params.sigma_x)
 
 z_dir = padronizar(y, sim.calendario, n1, "direta")
-z_des = padronizar(y, sim.calendario, n1, "dessazonalizada")
 z_mod = padronizar(y, sim.calendario, n1, "modelo")
 
 paineis = [
-    (estatistica_shewhart(z_dir)[0], lim["shewhart"], "Shewhart, série direta: limites largos, detecção intermitente"),
-    (estatistica_shewhart(z_des)[0], lim["shewhart"], "Shewhart, série dessazonalizada"),
+    (estatistica_shewhart(z_dir)[0], lim["shewhart"], "Shewhart, série direta"),
+    (estatistica_cusum(z_dir, cfg.k)[0], lim["cusum"], "CUSUM (k = 0,5), série direta"),
     (estatistica_shewhart(z_mod)[0], lim["shewhart"], "Shewhart, resíduo do modelo"),
-    (estatistica_ewma(z_mod, cfg.lam)[0], lim["ewma"], "EWMA (λ = 0,2), resíduo do modelo"),
     (estatistica_cusum(z_mod, cfg.k)[0], lim["cusum"], "CUSUM (k = 0,5), resíduo do modelo"),
 ]
-fig, eixos = plt.subplots(len(paineis), 1, figsize=(8, 10), sharex=True)
+fig, eixos = plt.subplots(len(paineis), 1, figsize=(8, 8), sharex=True)
 for ax, (s, h, titulo) in zip(eixos, paineis):
     fg.fig_carta(s, h, titulo, inicio_falha=inicio + 1, ax=ax)
 for ax in eixos[:-1]:
@@ -193,9 +193,9 @@ resumo = pd.DataFrame([
 resumo
 """),
     ("md", """
-Na série direta, a amplitude móvel inclui os saltos de sexta para sábado e de domingo para segunda. Isso infla σ̂ e alarga os limites: a carta quase não dá alarme falso, mas também detecta a falha só de forma intermitente, nos dias em que a queda se soma ao vale do fim de semana. Na série dessazonalizada o problema se inverte. A autocorrelação faz a amplitude móvel subestimar σ_x, os limites ficam estreitos demais e aparecem alarmes falsos antes da falha. No resíduo do modelo, os pontos sob controle se comportam como ruído branco, e as três cartas detectam o degrau.
+Na série direta, a amplitude móvel inclui os saltos de sexta para sábado e de domingo para segunda. Isso infla σ̂ e alarga os limites: o Shewhart quase não dá alarme falso, mas também detecta a falha só de forma intermitente, nos dias em que a queda se soma ao vale do fim de semana. No resíduo do modelo, os pontos sob controle se comportam como ruído branco, e os dois gráficos detectam o degrau.
 
-Observe também, no Shewhart do resíduo, o **efeito de recuperação da previsão**. O resíduo salta no primeiro dia da falha e depois volta a um patamar menor, $(1-\\phi)\\delta$, porque o modelo AR "absorve" parte do degrau a partir do dia seguinte. É por isso que, com φ alto, EWMA e CUSUM ganham vantagem: acumulam esse desvio pequeno e persistente.
+Observe também, no Shewhart do resíduo, o **efeito de recuperação da previsão**. O resíduo salta no primeiro dia da falha e depois volta a um patamar menor, $(1-\\phi)\\delta$, porque o modelo AR "absorve" parte do degrau a partir do dia seguinte. É por isso que, com φ alto, o CUSUM ganha vantagem: acumula esse desvio pequeno e persistente.
 """),
 ])
 
@@ -206,15 +206,16 @@ nb03 = nb([
 
 - **A:** ARL₀ com limites de livro-texto em cada cenário.
 - **B:** limites calibrados para ARL₀ = 370 por cenário e método, validação do ARL₀ em amostra independente e desempenho sob falha (início no 1º dia da Fase II).
-- **C:** estado estacionário (falha após 60 dias sob controle).
-- **D:** congelamento por dia da semana.
+- **Checagem do A:** nos cenários sem tendência, o ARL₀ dos resíduos com e sem o termo de tendência no modelo (mesmas réplicas), para isolar o efeito da extrapolação da tendência.
+
+Nos dois experimentos a data inicial de cada réplica é sorteada ao longo de um ano, para que o dia da semana e a posição no mês do início da Fase II variem entre réplicas. Com uma data fixa, o primeiro dia da Fase II cairia sempre no mesmo dia da semana e na mesma posição do mês, o que distorce o ARL₀ dos métodos com alarmes frequentes.
 
 Os resultados vão para `resultados/*.csv`. A semente é fixa, então a execução é reprodutível.
 """),
     ("code", SETUP + """
 import json, time
 from dataclasses import asdict
-from ceq.experimento import ConfigExperimento, limiares_livro, experimento_a, experimento_b
+from ceq.experimento import ConfigExperimento, limiares_livro, experimento_a, experimento_b, checagem_tendencia
 
 cfg = ConfigExperimento(n_rep=5000)
 (RAIZ / "resultados" / "config.json").write_text(json.dumps(asdict(cfg), indent=2, default=str))
@@ -229,6 +230,11 @@ res_a.to_csv(RAIZ / "resultados" / "experimento_a_arl0_livro.csv", index=False)
 print(f"A: {len(res_a)} linhas em {time.time() - t0:.0f}s")
 """),
     ("code", """
+chk = checagem_tendencia(cfg, lim)
+chk.to_csv(RAIZ / "resultados" / "experimento_a_checagem_tendencia.csv", index=False)
+chk.pivot_table(index=["carta", "abordagem"], columns="phi", values="arl").round(1)
+"""),
+    ("code", """
 t0 = time.time()
 calib, desemp = experimento_b(cfg)
 calib.to_csv(RAIZ / "resultados" / "experimento_b_calibracao.csv", index=False)
@@ -238,31 +244,6 @@ print(f"B: {len(calib)} + {len(desemp)} linhas em {time.time() - t0:.0f}s")
     ("code", """
 # Erro de Monte Carlo: o maior erro padrão relativo do ARL₀ validado
 (calib["ep_arl"] / calib["arl"]).describe()
-"""),
-    ("md", """
-## Experimento C: estado estacionário
-
-Falha iniciada após 60 dias sob controle; mesmos limites calibrados do experimento B.
-"""),
-    ("code", """
-from ceq.experimento import experimento_estacionario, experimento_congelamento_por_dia
-t0 = time.time()
-est = experimento_estacionario(cfg, tau=60)
-est.to_csv(RAIZ / "resultados" / "experimento_c_estacionario.csv", index=False)
-print(f"C: {len(est)} linhas em {time.time() - t0:.0f}s")
-"""),
-    ("md", """
-## Experimento D: congelamento por dia da semana
-
-Congelamento iniciado em cada dia da semana (φ = 0,5, sem tendência).
-"""),
-    ("code", """
-t0 = time.time()
-cong = experimento_congelamento_por_dia(cfg, phi=0.5)
-cong.to_csv(RAIZ / "resultados" / "experimento_d_congelamento_dia.csv", index=False)
-print(f"D: {len(cong)} linhas em {time.time() - t0:.0f}s")
-dias = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"]
-cong.pivot_table(index=["carta", "abordagem"], columns="dia_congelado", values="p_ate_7")[dias].round(2)
 """),
 ])
 
@@ -279,7 +260,7 @@ cal = pd.read_csv(RAIZ / "resultados" / "experimento_b_calibracao.csv")
 des = pd.read_csv(RAIZ / "resultados" / "experimento_b_desempenho.csv")
 TAB.mkdir(parents=True, exist_ok=True)
 
-ORDEM = [(c, ab) for ab in ["direta", "dessazonalizada", "modelo"] for c in ["shewhart", "ewma", "cusum"]] + [("regra", "semanal")]
+ORDEM = [(c, ab) for ab in ["direta", "modelo"] for c in ["shewhart", "cusum"]] + [("regra", "semanal")]
 def nome_metodo(c, ab):
     return "Regra semanal (±20%)" if c == "regra" else f"{fg.NOME_CARTA[c]} · {fg.ROTULO[ab]}"
 for df in (a, cal, des):
@@ -295,11 +276,12 @@ def salvar_tabela(df, nome, casas=1):
 def rotulo_cenario(r):
     if r["cenario"] == "referencia_iid":
         return "i.i.d."
-    return f"{'com' if r['tendencia'] > 0 else 'sem'} tend.\\nφ={r['phi']}"
+    return f"{'com' if r['tendencia'] > 0 else 'sem'} tend.\\n$\\\\varphi$ = {fg.br(r['phi'])}"
 a["col"] = a.apply(rotulo_cenario, axis=1)
 cols = ["i.i.d."] + [c for c in a["col"].drop_duplicates() if c != "i.i.d."]
 tab_a = a.pivot_table(index="metodo", columns="col", values="arl").loc[ORDEM_NOMES, cols]
-fig, ax = fg.fig_heatmap_arl0(tab_a, titulo="ARL₀ com limites de livro-texto (nominal = 370; azul = mais alarmes falsos)")
+cens_a = a.pivot_table(index="metodo", columns="col", values="p_censurado").loc[ORDEM_NOMES, cols]
+fig, ax = fg.fig_heatmap_arl0(tab_a, titulo="ARL₀ com limites de livro-texto (nominal = 370; azul = mais alarmes falsos; > = limite inferior)", censura=cens_a)
 fg.salvar(fig, FIG / "04_heatmap_arl0_livro.png")
 salvar_tabela(tab_a.rename(columns=lambda c: c.replace("\\n", " ")), "tab_a_arl0_livro")
 """),
@@ -315,9 +297,9 @@ salvar_tabela(val_tab, "tab_b_arl0_validacao")
     ("md", "### Desempenho sob falha (cenário sem tendência)"),
     ("code", """
 sem_tend = des[des["tendencia"] == 0]
-rotulos = {"degrau": "magnitude do degrau (σ)", "deriva": "taxa da deriva (σ/dia)", "variancia": "fator sobre σ"}
+rotulos = {"degrau": "magnitude do degrau (σₓ)", "deriva": "taxa da deriva (σₓ/dia)", "variancia": "fator sobre σₓ"}
 for falha, rx in rotulos.items():
-    fig, _ = fg.fig_curvas_arl1(sem_tend, falha, rotulo_x=rx)
+    fig, _ = fg.fig_curvas_arl1(sem_tend, falha, rotulo_x=rx, phis=[0.0, 0.75])
     fg.salvar(fig, FIG / f"04_arl1_{falha}.png")
     plt.show()
 """),

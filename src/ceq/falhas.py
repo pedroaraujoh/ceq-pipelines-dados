@@ -36,7 +36,7 @@ def injetar_falha(
         passos = np.arange(1, n_dias - inicio + 1)
         y[:, inicio:] -= magnitude * sigma_x * passos
     elif tipo == "variancia":
-        y[:, inicio:] = media[inicio:] + magnitude * ruido[:, inicio:]
+        y[:, inicio:] = media[..., inicio:] + magnitude * ruido[:, inicio:]
     elif tipo == "congelamento":
         y[:, inicio:] = y[:, [inicio - 1]]
     else:

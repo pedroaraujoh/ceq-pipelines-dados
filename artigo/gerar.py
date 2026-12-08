@@ -2,7 +2,8 @@
 
 Uso (na raiz do projeto):  .venv/bin/python artigo/gerar.py
 
-Se existir artigo/declaracao.pdf, ele é anexado como última página de artigo/artigo.pdf.
+A declaração de autoria e uso de IA (artigo/declaracao.typ, Anexo V) é compilada
+em artigo/declaracao.pdf e anexada ao final de artigo/artigo.pdf.
 """
 from __future__ import annotations
 
@@ -23,9 +24,9 @@ ART = RAIZ / "artigo"
 RES = RAIZ / "resultados"
 FIG_ART = ART / "figuras"
 
-ORDEM = [(c, ab) for ab in ["direta", "dessazonalizada", "modelo"] for c in ["shewhart", "ewma", "cusum"]] + [("regra", "semanal")]
-NOME_AB = {"direta": "direta", "dessazonalizada": "dessazonalizada", "modelo": "resíduo do modelo"}
-DIAS = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"]
+ORDEM = [(c, ab) for ab in ["direta", "modelo"] for c in ["shewhart", "cusum"]] + [("regra", "semanal")]
+NOME_AB = {"direta": "série direta", "modelo": "resíduos"}
+PHI = {0: "$phi = 0$", 0.5: '$phi = "0,5"$', 0.75: '$phi = "0,75"$'}
 
 
 def nome(c: str, ab: str) -> str:
@@ -33,11 +34,11 @@ def nome(c: str, ab: str) -> str:
 
 
 def num(v: float, casas: int = 1, censura: float = 0.0) -> str:
-    """Número no padrão brasileiro; * quando > 1% das réplicas foram censuradas."""
+    """Número no padrão brasileiro; chamada (1) quando > 1% das réplicas foram censuradas."""
     if pd.isna(v):
         return "..."
     s = f"{v:,.{casas}f}".replace(",", "X").replace(".", ",").replace("X", ".")
-    return s + ("\\*" if censura > 0.01 else "")
+    return s + ("#super[(1)]" if censura > 0.01 else "")
 
 
 def tabela_typst(nome_var: str, cabecalho: list[list[tuple[str, int]]], linhas: list[list[str]], larg_primeira="auto") -> str:
@@ -69,8 +70,6 @@ def tabela_typst(nome_var: str, cabecalho: list[list[tuple[str, int]]], linhas: 
 def gerar_tabelas() -> str:
     cal = pd.read_csv(RES / "experimento_b_calibracao.csv")
     des = pd.read_csv(RES / "experimento_b_desempenho.csv")
-    est = pd.read_csv(RES / "experimento_c_estacionario.csv")
-    con = pd.read_csv(RES / "experimento_d_congelamento_dia.csv")
     a = pd.read_csv(RES / "experimento_a_arl0_livro.csv")
     saida = []
 
@@ -85,8 +84,8 @@ def gerar_tabelas() -> str:
     saida.append(tabela_typst(
         "tab_limites",
         [[("Método", 1), ("Livro-texto", 1), ("Sem tendência", 3), ("Com tendência", 1)],
-         [("", 1), ("", 1), ("φ = 0", 1), ("φ = 0,5", 1), ("φ = 0,75", 1), ("φ = 0,5", 1)]],
-        linhas, "4.6cm"))
+         [("", 1), ("", 1), (PHI[0], 1), (PHI[0.5], 1), (PHI[0.75], 1), (PHI[0.5], 1)]],
+        linhas, "4.2cm"))
 
     # Tabela 4: degrau, sem tendência
     s = des[des["tendencia"] == 0]
@@ -100,57 +99,30 @@ def gerar_tabelas() -> str:
         linhas.append(linha)
     saida.append(tabela_typst(
         "tab_degrau",
-        [[("Método", 1), ("δ = 1σ", 2), ("δ = 2σ", 2), ("δ = 3σ", 2)],
-         [("", 1)] + [("φ = 0", 1), ("φ = 0,75", 1)] * 3],
-        linhas, "4.6cm"))
+        [[("Método", 1), ("$delta = 1$", 2), ("$delta = 2$", 2), ("$delta = 3$", 2)],
+         [("", 1)] + [(PHI[0], 1), (PHI[0.75], 1)] * 3],
+        linhas, "4.2cm"))
 
-    # Tabela 5: variância ×2 e deriva 0,05σ/dia, sem tendência
+    # Tabela 5: variância ×2, deriva 0,05σ/dia e congelamento, sem tendência
     linhas = []
     for c, ab in ORDEM:
         linha = [nome(c, ab)]
-        for f, m in (("variancia", 2.0), ("deriva", 0.05)):
+        for f, m in (("variancia", 2.0), ("deriva", 0.05), ("congelamento", 0.0)):
             for p in (0.0, 0.75):
                 r = s[(s["carta"] == c) & (s["abordagem"] == ab) & (s["falha"] == f) & (s["magnitude"] == m) & (s["phi"] == p)].iloc[0]
                 linha.append(num(r["arl"], 1, r["p_censurado"]))
         linhas.append(linha)
     saida.append(tabela_typst(
-        "tab_var_deriva",
-        [[("Método", 1), ("Variância × 2", 2), ("Deriva de 0,05σ/dia", 2)],
-         [("", 1)] + [("φ = 0", 1), ("φ = 0,75", 1)] * 2],
-        linhas, "4.6cm"))
-
-    # Tabela 6: congelamento por dia da semana (P(RL ≤ 7)), φ = 0,5
-    linhas = []
-    for c, ab in ORDEM:
-        q = con[(con["carta"] == c) & (con["abordagem"] == ab)].set_index("dia_congelado")
-        linhas.append([nome(c, ab)] + [num(q.loc[d, "p_ate_7"], 2) for d in DIAS])
-    saida.append(tabela_typst(
-        "tab_congelamento",
-        [[("Método", 1), ("Dia da semana do valor congelado", 7)],
-         [("", 1)] + [(d[:3].capitalize() + ".", 1) for d in DIAS]],
-        linhas, "4.6cm"))
-
-    # Tabela 7: estado zero × estacionário
-    e = est[est["tendencia"] == 0]
-    linhas = []
-    for c, ab in ORDEM:
-        linha = [nome(c, ab)]
-        for d, p in ((3.0, 0.0), (3.0, 0.75), (1.0, 0.75)):
-            r0 = s[(s["carta"] == c) & (s["abordagem"] == ab) & (s["falha"] == "degrau") & (s["magnitude"] == d) & (s["phi"] == p)].iloc[0]
-            r1 = e[(e["carta"] == c) & (e["abordagem"] == ab) & (e["falha"] == "degrau") & (e["magnitude"] == d) & (e["phi"] == p)].iloc[0]
-            linha += [num(r0["arl"], 1, r0["p_censurado"]), num(r1["arl"], 1, r1["p_censurado"])]
-        linhas.append(linha)
-    saida.append(tabela_typst(
-        "tab_estacionario",
-        [[("Método", 1), ("δ = 3σ; φ = 0", 2), ("δ = 3σ; φ = 0,75", 2), ("δ = 1σ; φ = 0,75", 2)],
-         [("", 1)] + [("Zero", 1), ("Estac.", 1)] * 3],
-        linhas, "4.6cm"))
+        "tab_outras",
+        [[("Método", 1), ("Variância (fator 2)", 2), ("Deriva ($delta = \"0,05\"$ por dia)", 2), ("Congelamento", 2)],
+         [("", 1)] + [(PHI[0], 1), (PHI[0.75], 1)] * 3],
+        linhas, "4.2cm"))
     return "\n\n".join(saida) + "\n"
 
 
 def gerar_figuras() -> None:
     FIG_ART.mkdir(parents=True, exist_ok=True)
-    for nome_arq in ["01_serie_simulada.png", "01_fac.png", "01_falhas.png", "02_cartas_exemplo.png", "04_arl1_degrau.png"]:
+    for nome_arq in ["01_serie_simulada.png", "01_falhas.png", "02_cartas_exemplo.png", "04_arl1_degrau.png"]:
         shutil.copy(RES / "figuras" / nome_arq, FIG_ART / nome_arq)
     # mapa de calor sem título interno (o título vai acima, no padrão ABNT)
     fg.estilo()
@@ -160,12 +132,14 @@ def gerar_figuras() -> None:
     def rot(r):
         if r["cenario"] == "referencia_iid":
             return "i.i.d."
-        return f"{'com' if r['tendencia'] > 0 else 'sem'} tend.\nφ = {str(r['phi']).replace('.', ',')}"
+        return f"{'com' if r['tendencia'] > 0 else 'sem'} tend.\n$\\varphi$ = {fg.br(r['phi'])}"
 
     a["col"] = a.apply(rot, axis=1)
     cols = ["i.i.d."] + [c for c in a["col"].drop_duplicates() if c != "i.i.d."]
-    tab = a.pivot_table(index="metodo", columns="col", values="arl").loc[[nome(c, ab) for c, ab in ORDEM], cols]
-    fig, _ = fg.fig_heatmap_arl0(tab, titulo="")
+    linhas_m = [nome(c, ab) for c, ab in ORDEM]
+    tab = a.pivot_table(index="metodo", columns="col", values="arl").loc[linhas_m, cols]
+    cens = a.pivot_table(index="metodo", columns="col", values="p_censurado").loc[linhas_m, cols]
+    fig, _ = fg.fig_heatmap_arl0(tab, titulo="", censura=cens)
     fg.salvar(fig, FIG_ART / "04_heatmap_arl0_livro.png")
 
 
@@ -177,12 +151,19 @@ def compilar() -> Path:
     typst.compile(str(ART / "artigo.typ"), output=str(destino), root=str(RAIZ))
     final = ART / "artigo.pdf"
     declaracao = ART / "declaracao.pdf"
+    if (ART / "declaracao.typ").exists():
+        typst.compile(str(ART / "declaracao.typ"), output=str(declaracao), root=str(RAIZ))
     w = PdfWriter()
     w.append(str(destino))
     if declaracao.exists():
         w.append(str(declaracao))
     else:
         print("aviso: artigo/declaracao.pdf não encontrado; PDF gerado sem a declaração.")
+    w.add_metadata({
+        "/Title": "Gráficos de controle para métricas de qualidade de pipelines de dados",
+        "/Author": "Pedro Henrique Araujo",
+        "/Subject": "Estudo de simulação com tendência, sazonalidade e autocorrelação",
+    })
     with open(final, "wb") as f:
         w.write(f)
     print(f"ok: {final} ({len(w.pages)} páginas)")

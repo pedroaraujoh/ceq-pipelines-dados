@@ -7,7 +7,6 @@ from ceq.cartas import (
     calibrar_limiar,
     comprimento_sequencia,
     estatistica_cusum,
-    estatistica_ewma,
     estatistica_shewhart,
     maximo_acumulado,
 )
@@ -49,7 +48,7 @@ def test_cusum_k05_h477_arl0_proximo_de_370_unilateral_combinado(rng):
 
 def test_calibracao_atinge_alvo(rng):
     z = rng.standard_normal((2000, 3000))
-    s = maximo_acumulado(estatistica_ewma(z, 0.2))
+    s = maximo_acumulado(estatistica_cusum(z, 0.5))
     h = calibrar_limiar(s, 200.0)
     rl, _ = comprimento_sequencia(s, h)
     assert rl.mean() == pytest.approx(200.0, rel=0.01)
@@ -90,3 +89,20 @@ def test_falhas(rng):
     assert (y[:, 5:] == y[:, [4]]).all()
     y = injetar_falha(media, ruido.copy(), 5, "variancia", 3.0)
     np.testing.assert_allclose(y[:, 5:], 3 * ruido[:, 5:])
+
+
+def test_deslocamentos_mudam_o_calendario_por_replica():
+    params = ParametrosMetrica(phi=0.5, tendencia=0.0)
+    desloc = np.array([0, 1, 5, 1])
+    sim = simular(params, 400, 4, np.random.default_rng(1), deslocamentos=desloc)
+    sim0 = simular(params, 400, 4, np.random.default_rng(1))
+    np.testing.assert_array_equal(sim.ruido, sim0.ruido)  # ruído não depende das datas
+    for r, d in enumerate(desloc):
+        cal = sim.calendario_deslocado(int(d))
+        assert cal["dia_semana"].iloc[0] == d % 7  # 2024-01-01 é segunda-feira
+        assert cal["t"].iloc[0] == 0
+        if d == 0:
+            np.testing.assert_allclose(sim.media[r], sim0.media)
+    assert sim.media[1, 0] == pytest.approx(params.nivel + params.efeito_dia_semana[1])
+    grupos = sim.grupos_calendario()
+    assert sorted(np.concatenate([g for g, _ in grupos]).tolist()) == [0, 1, 2, 3]
